@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#16A34A"/>
+      <stop offset="55%" stop-color="#15803D"/>
+      <stop offset="100%" stop-color="#146C34"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Fondo verde esmeralda redondeado -->
+  <rect x="0" y="0" width="512" height="512" rx="112" fill="url(#bg)"/>
+
+  <!-- Pico secundario (verde menta sutil, pendiente paralela) -->
+  <path d="M 278 268 L 308.1 190.1 Q 312 180 315.9 190.1 L 341.9 257.9 Q 345.8 268 335.8 268 Z" fill="#BBF7D0"/>
+
+  <!-- Pico principal (blanco puro, centrado y con esquinas tangentes suaves) -->
+  <path d="M 220 268 Q 210 268 213.9 257.9 L 256.1 148.1 Q 260 138 263.9 148.1 L 306.1 257.9 Q 310 268 300 268 Z" fill="#FFFFFF"/>
+
+  <!-- Carrito de compras minimalista (manija y canasto) -->
+  <path d="M 122 172 L 144 172 Q 156 172 160 184 L 186 290 Q 190 304 205 304 L 349 304 Q 364 304 368 290 L 392 214"
+        fill="none" stroke="#FFFFFF" stroke-width="25" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Ruedas del carrito -->
+  <circle cx="222" cy="356" r="21" fill="#FFFFFF"/>
+  <circle cx="332" cy="356" r="21" fill="#FFFFFF"/>
+</svg>

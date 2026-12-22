@@ -1,0 +1,17 @@
+# Local caches & build outputs
+.cache_sepa/
+etl/__pycache__/
+etl/last_good/
+app/node_modules/
+app/dist/
+app/android/.gradle/
+app/android/build/
+app/android/app/build/
+app/android/local.properties
+app/android/keystore.properties
+app/android/*.jks
+app/android/*.keystore
+dist-apk/
+*.apk
+.DS_Store
+Thumbs.db

@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="es-AR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Precios Pico — Datos Diarios General Pico (CP 6360)</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; background: #F6F7F9; color: #111827; padding: 32px 16px; max-width: 520px; margin: 0 auto; }
+    .card { background: #FFF; border: 1px solid #E6E9EF; border-radius: 18px; padding: 20px; box-shadow: 0 2px 8px rgba(15,23,42,.04); }
+    h1 { font-size: 20px; margin: 0 0 6px; }
+    p { color: #4B5563; font-size: 14px; line-height: 1.5; }
+    pre { background: #F1F5F9; padding: 12px; border-radius: 12px; font-size: 12px; overflow: auto; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Precios Pico · Catálogo General Pico (CP 6360)</h1>
+    <p>Punto de actualización diaria automática para la aplicación Android <strong>Precios Pico</strong>.</p>
+    <pre id="meta">Cargando manifest.json...</pre>
+  </div>
+  <script>
+    fetch('./data/manifest.json?t=' + Date.now())
+      .then(r => r.json())
+      .then(d => { document.getElementById('meta').textContent = JSON.stringify(d, null, 2); })
+      .catch(() => { document.getElementById('meta').textContent = 'No disponible'; });
+  </script>
+</body>
+</html>

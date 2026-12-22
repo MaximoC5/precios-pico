@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "hash": "1a1b9e3d1a77435b",
+  "date": "2026-12-22",
+  "displayDate": "22/12",
+  "generatedAt": "2026-12-22T06:35:36.205660+00:00",
+  "sourceDates": {
+    "sepa_minorista": "2026-12-22",
+    "sepa_mayoristas": "2026-12-22",
+    "muy_barato": "2026-12-22",
+    "la_anonima_plus": "2026-12-22"
+  },
+  "productCount": 35767,
+  "plusCount": 294,
+  "imageCount": 1789,
+  "storeCounts": {
+    "diarco": 1570,
+    "mb": 1896,
+    "farmacity": 1143,
+    "la": 5722,
+    "la_stella": 5600,
+    "coope": 3166,
+    "changomas": 29650
+  },
+  "catalogFile": "catalog.json.gz",
+  "catalogSizeBytes": 832947
+}

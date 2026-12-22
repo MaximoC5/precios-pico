@@ -1,0 +1,54 @@
+name: Actualización Diaria de Precios (General Pico)
+
+on:
+  schedule:
+    # 09:30 hora Argentina (UTC-3) todos los días
+    - cron: '30 12 * * *'
+  workflow_dispatch:
+    inputs:
+      vtex_warmup:
+        description: 'Cantidad de EANs nuevos a consultar en Más Online VTEX'
+        required: false
+        default: '250'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: daily-prices-etl
+  cancel-in-progress: false
+
+jobs:
+  update-catalog:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+          cache-dependency-path: etl/requirements.txt
+
+      - name: Install ETL dependencies
+        run: pip install -r etl/requirements.txt
+
+      - name: Run General Pico ETL
+        env:
+          VTEX_WARMUP: ${{ github.event.inputs.vtex_warmup || '250' }}
+        run: python etl/build_catalog.py --vtex-warmup "$VTEX_WARMUP"
+
+      - name: Commit updated catalog snapshot
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/data/manifest.json docs/data/catalog.json.gz app/public/data/manifest.json app/public/data/catalog.json.gz etl/ean_media_cache.json
+          if git diff --cached --quiet; then
+            echo "Sin cambios en los precios hoy."
+          else
+            DATE=$(date -u +"%Y-%m-%d")
+            git commit -m "data: actualizar precios General Pico ($DATE)"
+            git push
+          fi
