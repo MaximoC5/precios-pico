@@ -23,8 +23,9 @@ import {
 } from './services/catalogService';
 import {
   openInGoogleMaps,
-  scanBarcodeNative,
+  startLiveBarcodeScan,
   startVoiceDictation,
+  stopLiveBarcodeScan,
   toggleNativeTorch,
 } from './services/native';
 import { enrichProductsOnDemand } from './services/onDemandEnrich';
@@ -72,6 +73,7 @@ export const App: React.FC = () => {
   const [voiceOpen, setVoiceOpen] = useState(false);
   const [voiceListening, setVoiceListening] = useState(false);
   const [scannerOpen, setScannerOpen] = useState(false);
+  const [cameraActive, setCameraActive] = useState(false);
   const [torchOn, setTorchOn] = useState(false);
   const [scannedProd, setScannedProd] = useState<Product | null>(null);
   const [notFoundEan, setNotFoundEan] = useState<string | null>(null);
@@ -170,6 +172,21 @@ export const App: React.FC = () => {
     saveCartFolders(folders);
   }, [folders, loading]);
 
+  // Release camera if user switches away from the app while scanning
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return;
+    const sub = CapApp.addListener('appStateChange', ({ isActive }) => {
+      if (!isActive) {
+        stopLiveBarcodeScan();
+        setCameraActive(false);
+        setTorchOn(false);
+      }
+    });
+    return () => {
+      sub.then((h) => h.remove()).catch(() => {});
+    };
+  }, []);
+
   // Android hardware Back button handling
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return;
@@ -185,7 +202,13 @@ export const App: React.FC = () => {
       } else if (scannedProd || notFoundEan) {
         setScannedProd(null);
         setNotFoundEan(null);
+        if (scannerOpen && Capacitor.isNativePlatform()) {
+          startCameraNow();
+        }
       } else if (scannerOpen) {
+        stopLiveBarcodeScan();
+        setCameraActive(false);
+        setTorchOn(false);
         setScannerOpen(false);
       } else if (activeTab === 'cart') {
         setActiveTab('search');
@@ -368,6 +391,11 @@ export const App: React.FC = () => {
       if (found) {
         setNotFoundEan(null);
         setScannedProd(found);
+        try {
+          navigator.vibrate?.(45);
+        } catch {
+          // Ignore vibrate error
+        }
         // Trigger immediate Layer 2 on-demand enrichment for this scanned barcode!
         enrichProductsOnDemand(
           [found],
@@ -390,27 +418,45 @@ export const App: React.FC = () => {
     [catalog, handleEnrichmentUpdate]
   );
 
-  const handleLaunchCamera = useCallback(async () => {
-    const res = await scanBarcodeNative();
-    if (res.value) {
-      lookupBarcode(res.value);
-    } else if (res.error) {
-      showToast(res.error);
-    }
+  const startCameraNow = useCallback(async () => {
+    setTorchOn(false);
+    const started = await startLiveBarcodeScan(
+      (code) => {
+        setCameraActive(false);
+        setTorchOn(false);
+        lookupBarcode(code);
+      },
+      (errMsg) => {
+        setCameraActive(false);
+        setTorchOn(false);
+        showToast(errMsg);
+      }
+    );
+    setCameraActive(started);
   }, [lookupBarcode, showToast]);
 
   const handleOpenScanner = useCallback(() => {
     setScannerOpen(true);
     if (Capacitor.isNativePlatform()) {
-      handleLaunchCamera();
+      startCameraNow();
     }
-  }, [handleLaunchCamera]);
+  }, [startCameraNow]);
+
+  const handleCloseScanner = useCallback(async () => {
+    await stopLiveBarcodeScan();
+    setCameraActive(false);
+    setTorchOn(false);
+    setScannerOpen(false);
+  }, []);
 
   const handleToggleTorch = useCallback(async () => {
     const next = !torchOn;
     const ok = await toggleNativeTorch(next);
     setTorchOn(ok);
-  }, [torchOn]);
+    if (next && !ok) {
+      showToast('Linterna no disponible');
+    }
+  }, [torchOn, showToast]);
 
   const handleUpdatePrefs = useCallback(
     (patch: Partial<UserPreferences>) => {
@@ -858,15 +904,16 @@ export const App: React.FC = () => {
       {/* Modals & Sheets */}
       <ScannerModal
         open={scannerOpen}
+        cameraActive={cameraActive}
         torchOn={torchOn}
-        onClose={() => {
-          if (torchOn) toggleNativeTorch(false);
-          setTorchOn(false);
-          setScannerOpen(false);
-        }}
+        onClose={handleCloseScanner}
         onToggleTorch={handleToggleTorch}
-        onLaunchNativeCamera={handleLaunchCamera}
-        onSubmitEan={lookupBarcode}
+        onLaunchNativeCamera={startCameraNow}
+        onSubmitEan={(ean) => {
+          stopLiveBarcodeScan();
+          setCameraActive(false);
+          lookupBarcode(ean);
+        }}
       />
 
       <ScanResultSheet
@@ -877,15 +924,18 @@ export const App: React.FC = () => {
         onClose={() => {
           setScannedProd(null);
           setNotFoundEan(null);
+          if (scannerOpen && Capacitor.isNativePlatform()) {
+            startCameraNow();
+          }
         }}
         onAddCart={(p) => {
           handleQuickAdd(p);
           setScannedProd(null);
-          setScannerOpen(false);
+          handleCloseScanner();
         }}
         onViewSimilar={(p) => {
           setScannedProd(null);
-          setScannerOpen(false);
+          handleCloseScanner();
           setQuery('');
           setCategory(p.cat !== 'otros' ? p.cat : 'all');
           if (p.cat === 'otros') {
@@ -900,7 +950,7 @@ export const App: React.FC = () => {
         onPreviewImg={setLightboxProd}
         onSearchByName={() => {
           setNotFoundEan(null);
-          setScannerOpen(false);
+          handleCloseScanner();
           setActiveTab('search');
           setTimeout(() => searchInputRef.current?.focus(), 150);
         }}

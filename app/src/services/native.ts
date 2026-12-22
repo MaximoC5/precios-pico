@@ -1,50 +1,73 @@
-import { Capacitor } from '@capacitor/core';
+import { Capacitor, type PluginListenerHandle } from '@capacitor/core';
 import {
   BarcodeFormat,
   BarcodeScanner,
+  LensFacing,
 } from '@capacitor-mlkit/barcode-scanning';
 import { SpeechRecognition } from '@capacitor-community/speech-recognition';
 
+let activeListeners: PluginListenerHandle[] = [];
+let scanActive = false;
+
+async function cleanupScanListeners(): Promise<void> {
+  const list = activeListeners;
+  activeListeners = [];
+  for (const l of list) {
+    try {
+      await l.remove();
+    } catch {
+      // Ignore cleanup error
+    }
+  }
+}
+
 /**
- * Native Google ML Kit Barcode Scanner (100% offline on-device on Android).
- * Returns scanned barcode string, or null if cancelled/unavailable.
+ * Embedded live ML Kit + CameraX scanner (100% offline, stays inside MainActivity
+ * so Android never drops Activity results and native torch works directly).
  */
-export async function scanBarcodeNative(): Promise<{
-  value: string | null;
-  error?: string;
-}> {
+export async function startLiveBarcodeScan(
+  onBarcode: (code: string) => void,
+  onError: (message: string) => void
+): Promise<boolean> {
   if (!Capacitor.isNativePlatform()) {
-    return {
-      value: null,
-      error: 'Cámara ML Kit disponible en Android. Podés ingresar el código abajo.',
-    };
+    return false;
   }
 
   try {
-    const supported = await BarcodeScanner.isSupported();
-    if (!supported.supported) {
-      return { value: null, error: 'Escáner no soportado en este dispositivo.' };
-    }
+    await stopLiveBarcodeScan();
 
     const perm = await BarcodeScanner.requestPermissions();
     if (perm.camera !== 'granted' && perm.camera !== 'limited') {
-      return {
-        value: null,
-        error: 'Necesitamos permiso de cámara para escanear códigos de barras.',
-      };
+      onError('Necesitamos permiso de cámara para escanear códigos de barras.');
+      return false;
     }
 
-    // Ensure Google Barcode Scanner module is installed on Android (first launch only)
-    try {
-      const mod = await BarcodeScanner.isGoogleBarcodeScannerModuleAvailable();
-      if (!mod.available) {
-        await BarcodeScanner.installGoogleBarcodeScannerModule();
+    let handled = false;
+    const handleDetected = async (raw: string | null | undefined) => {
+      const code = (raw || '').trim();
+      if (!code || handled) return;
+      handled = true;
+      await stopLiveBarcodeScan();
+      onBarcode(code);
+    };
+
+    const l1 = await BarcodeScanner.addListener('barcodesScanned', (event) => {
+      const first = event.barcodes?.[0];
+      if (first) {
+        handleDetected(first.rawValue || first.displayValue);
       }
-    } catch {
-      // Proceed to scan() directly if module check isn't required on this device
-    }
+    });
+    const l2 = await BarcodeScanner.addListener('scanError', (event) => {
+      if (event?.message) {
+        onError(event.message);
+      }
+    });
+    activeListeners.push(l1, l2);
 
-    const { barcodes } = await BarcodeScanner.scan({
+    document.documentElement.classList.add('scanner-live');
+    scanActive = true;
+
+    await BarcodeScanner.startScan({
       formats: [
         BarcodeFormat.Ean13,
         BarcodeFormat.Ean8,
@@ -52,19 +75,36 @@ export async function scanBarcodeNative(): Promise<{
         BarcodeFormat.UpcE,
         BarcodeFormat.Code128,
       ],
+      lensFacing: LensFacing.Back,
     });
 
-    const first = barcodes?.[0]?.rawValue || barcodes?.[0]?.displayValue || null;
-    return { value: first };
+    return true;
   } catch (err) {
+    await stopLiveBarcodeScan();
     const msg = err instanceof Error ? err.message : String(err);
-    if (msg.toLowerCase().includes('cancel')) {
-      return { value: null };
+    onError(
+      msg && !msg.toLowerCase().includes('cancel')
+        ? 'No se pudo iniciar la cámara. Podés ingresar el código abajo.'
+        : 'Escáner cerrado.'
+    );
+    return false;
+  }
+}
+
+export async function stopLiveBarcodeScan(): Promise<void> {
+  document.documentElement.classList.remove('scanner-live');
+  await cleanupScanListeners();
+  if (!Capacitor.isNativePlatform()) {
+    scanActive = false;
+    return;
+  }
+  if (scanActive) {
+    scanActive = false;
+    try {
+      await BarcodeScanner.stopScan();
+    } catch {
+      // Ignore if already stopped
     }
-    return {
-      value: null,
-      error: 'No se pudo abrir la cámara. Podés ingresar el código manualmente.',
-    };
   }
 }
 
@@ -117,7 +157,10 @@ export async function startVoiceDictation(
     } catch (err) {
       onListeningChange(false);
       const msg = err instanceof Error ? err.message : String(err);
-      if (msg.toLowerCase().includes('cancel') || msg.toLowerCase().includes('no match')) {
+      if (
+        msg.toLowerCase().includes('cancel') ||
+        msg.toLowerCase().includes('no match')
+      ) {
         return { text: null };
       }
       return {
@@ -127,13 +170,16 @@ export async function startVoiceDictation(
     }
   }
 
-  // Browser fallback (Web Speech API)
   const w = window as unknown as {
     SpeechRecognition?: new () => {
       lang: string;
       interimResults: boolean;
       maxAlternatives: number;
-      onresult: ((ev: { results: { [i: number]: { [j: number]: { transcript: string } } } }) => void) | null;
+      onresult:
+        | ((ev: {
+            results: { [i: number]: { [j: number]: { transcript: string } } };
+          }) => void)
+        | null;
       onerror: (() => void) | null;
       onend: (() => void) | null;
       start: () => void;
@@ -142,7 +188,11 @@ export async function startVoiceDictation(
       lang: string;
       interimResults: boolean;
       maxAlternatives: number;
-      onresult: ((ev: { results: { [i: number]: { [j: number]: { transcript: string } } } }) => void) | null;
+      onresult:
+        | ((ev: {
+            results: { [i: number]: { [j: number]: { transcript: string } } };
+          }) => void)
+        | null;
       onerror: (() => void) | null;
       onend: (() => void) | null;
       start: () => void;

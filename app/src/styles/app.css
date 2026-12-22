@@ -1082,6 +1082,35 @@ html, body, #root {
 }
 .scanner-screen.open { opacity: 1; pointer-events: auto; transform: translateY(0); }
 .scanner-screen.torch-on { background: radial-gradient(circle at 50% 44%, #374151 0%, #111827 72%); }
+
+/* Transparent WebView cutout when native CameraX live preview is active behind WebView */
+html.scanner-live,
+html.scanner-live body,
+html.scanner-live #root,
+html.scanner-live .app-shell {
+  background: transparent !important;
+}
+html.scanner-live .app-header,
+html.scanner-live .app-scroll,
+html.scanner-live .bottom-nav {
+  visibility: hidden !important;
+}
+html.scanner-live .scanner-screen,
+html.scanner-live .scanner-screen.torch-on {
+  background: transparent !important;
+}
+html.scanner-live .viewfinder {
+  box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.56);
+  border-color: rgba(255, 255, 255, 0.28);
+}
+html.scanner-live .fake-barcode {
+  display: none;
+}
+html.scanner-live .scanner-top,
+html.scanner-live .scanner-bottom {
+  position: relative;
+  z-index: 3;
+}
 .scanner-top {
   padding: calc(env(safe-area-inset-top, 0px) + 16px) 16px 14px;
   display: flex;
