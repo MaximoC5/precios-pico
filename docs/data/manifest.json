@@ -1,20 +1,18 @@
 {
   "version": 1,
-  "hash": "ea42326964b34043",
-  "date": "2026-12-25",
-  "displayDate": "25/12",
-  "generatedAt": "2026-12-25T18:54:09.656059+00:00",
+  "hash": "ee7086b65164b5a7",
+  "date": "2026-12-26",
+  "displayDate": "26/12",
+  "generatedAt": "2026-12-26T17:46:58.291134+00:00",
   "sourceDates": {
-    "muy_barato": "2026-12-25",
-    "la_anonima_plus": "2026-12-25"
+    "muy_barato": "2026-12-26"
   },
-  "productCount": 1285,
-  "plusCount": 303,
-  "imageCount": 1263,
+  "productCount": 966,
+  "plusCount": 0,
+  "imageCount": 944,
   "storeCounts": {
-    "la": 303,
-    "mb": 1868
+    "mb": 1839
   },
   "catalogFile": "catalog.json.gz",
-  "catalogSizeBytes": 45477
+  "catalogSizeBytes": 34175
 }
